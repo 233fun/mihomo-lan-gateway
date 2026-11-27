@@ -1,0 +1,32 @@
+# mihomo 面板前端：根路径即面板，未命中静态文件则反代给控制器
+# 由 nginx 官方镜像在启动时用 envsubst 渲染（只替换 environment 中声明的变量）
+server {
+    listen ${PANEL_PORT};
+    listen [::]:${PANEL_PORT};
+    server_name _;
+
+    root /srv/ui;
+    index index.html;
+    charset utf-8;
+    client_max_body_size 32m;
+
+    # 面板静态文件优先，未命中则交给 mihomo API
+    location / {
+        try_files $uri $uri/ @api;
+    }
+
+    location @api {
+        proxy_pass http://127.0.0.1:${API_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Authorization $http_authorization;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
